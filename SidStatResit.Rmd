@@ -1,0 +1,614 @@
+---
+title: "Breast Cancer Classification Report"
+author: "Siddhi Santosh Savardekar"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    
+
+---
+
+```{r setup,include=FALSE}
+
+knitr::opts_chunk$set(echo = TRUE)
+my_student_id = 240620206
+library(mlbench)
+library(ggplot2)
+library(bestglm)
+library(dplyr)
+library(tidyr)
+library(knitr)
+library(ggcorrplot)
+library(MASS)
+library(caret)
+library(bestglm)
+library(glmnet)
+data(BreastCancer)
+Data = na.omit(BreastCancer)
+Data = Data %>% dplyr::select(-Id)
+summary(Data)
+```
+
+# Abstract
+This report investigates the characteristics of the Breast Cancer dataset from the mlbench package, with a focus on analyzing key cellular features that distinguish between benign and malignant tumors. Through data preprocessing, visualization, and statistical modeling, the study aims to uncover patterns and insights that can support accurate classification and decision-making in a medical context.
+
+# Exploratory data analysis: Data summary
+The Breast Cancer dataset used in this analysis is sourced from the mlbench package and was originally compiled by Dr. William H. Wolberg at the University of Wisconsin Hospital, USA. After handling missing values, the refined dataset includes n = r nrow(Data) observations and P = r ncol(Data) variables. The available variables are: r colnames(Data).
+In this study, the Class variable, which indicates whether a tumor is benign or malignant, is treated as the target variable. The remaining columns represent cytological characteristics and will be used as predictor variables. The Id field is excluded from analysis as it is purely an identifier with no predictive value.
+Since the nine cytological attributes were originally encoded as ordinal factors, they have been converted to numeric values to facilitate the application of statistical and machine learning methods, which require numerical input. This transformation ensures compatibility with a wide range of algorithms and helps preserve the ordinal relationships between values. Proper data preparation at this stage is essential for generating reliable insights and accurate model performance in the later stages of analysis.
+
+```{r include=FALSE}
+Data$Cl.thickness=as.numeric(as.character(Data$Cl.thickness))
+Data$Cell.size=as.numeric(as.character(Data$Cell.size))
+Data$Cell.shape=as.numeric(as.character(Data$Cell.shape))
+Data$Marg.adhesion=as.numeric(as.character(Data$Marg.adhesion))
+Data$Epith.c.size=as.numeric(as.character(Data$Epith.c.size))
+Data$Bare.nuclei=as.numeric(as.character(Data$Bare.nuclei))
+Data$Bl.cromatin=as.numeric(as.character(Data$Bl.cromatin))
+Data$Normal.nucleoli=as.numeric(as.character(Data$Normal.nucleoli))
+```
+
+
+```{r include=FALSE}
+# Convert ordinal factors to numeric
+Data[,-10] <- lapply(Data[,-10], function(x) as.numeric(as.character(x)))
+summary(Data)
+```
+
+To begin our analysis, we explore the relationship between the predictor variables and the response variable using box plots. These visualizations allow us to examine how the distribution of each cytological feature differs between benign and malignant tumor classes. By comparing the spread and median values across classes, we can visually identify trends and potential differences that may help distinguish between the two groups.
+```{r echo=FALSE, Include=FALSE, boxplots, fig.show="hold", out.width="33%" }
+# Visualizing how key cytological features vary across tumor classes
+# Each boxplot shows the distribution of a specific feature for benign and malignant samples
+
+# Boxplot for Clump Thickness by Tumor Class
+ggplot(Data, aes(x = Class, y = Cl.thickness, color = Class)) +
+  geom_boxplot() +  # Creates boxplots of Clump Thickness by class
+  stat_summary(
+    fun = median,
+    geom = "label",  # Adds labels showing the median values
+    aes(label = after_stat(y))
+  ) +
+  labs(
+    title = "Variation of Clump Thickness across Classes",
+    x = "Tumor Class",
+    y = "Clump Thickness",
+    color = "Tumor Class"
+  )
+
+# Boxplot for Cell Shape by Tumor Class
+ggplot(Data, aes(x = Class, y = Cell.shape, color = Class)) +
+  geom_boxplot() +  # Creates boxplots of Cell Shape by class
+  stat_summary(
+    fun = median,
+    geom = "label",  # Adds labels showing the median values
+    aes(label = after_stat(y))
+  ) +
+  labs(
+    title = "Variation of Cell Shape across Classes",
+    x = "Tumor Class",
+    y = "Cell Shape",
+    color = "Tumor Class"
+  )
+
+# Boxplot for Cell Size by Tumor Class
+ggplot(Data, aes(x = Class, y = Cell.size, color = Class)) +
+  geom_boxplot() +  # Creates boxplots of Cell Size by class
+  stat_summary(
+    fun = median,
+    geom = "label",  # Adds labels showing the median values
+    aes(label = after_stat(y))
+  ) +
+  labs(
+    title = "Variation of Cell Size across Classes",
+    x = "Tumor Class",
+    y = "Cell Size",
+    color = "Tumor Class"
+  )
+
+
+```
+
+```{r echo=FALSE, Include=FALSE, boxplots2, fig.show="hold", out.width="33%"}
+# Boxplot for Marginal Adhesion by Tumor Class
+ggplot(Data, aes(x = Class, y = Marg.adhesion, color = Class)) +
+  geom_boxplot() +  # Draw boxplots grouped by tumor class
+  stat_summary(fun = median, geom = "label", aes(label = after_stat(y))) +  # Display median values as labels
+  labs(
+    title = "Variation of Marginal Adhesion across Classes",
+    x = "Tumor Class",
+    y = "Marginal Adhesion",
+    color = "Tumor Class"
+  )
+
+# Boxplot for Epithelial Cell Size by Tumor Class
+ggplot(Data, aes(x = Class, y = Epith.c.size, color = Class)) +
+  geom_boxplot() +  # Draw boxplots grouped by tumor class
+  stat_summary(fun = median, geom = "label", aes(label = after_stat(y))) +  # Display median values as labels
+  labs(
+    title = "Variation of Epithelial Cell Size across Classes",
+    x = "Tumor Class",
+    y = "Epithelial Cell Size",
+    color = "Tumor Class"
+  )
+
+# Boxplot for Bare Nuclei by Tumor Class
+ggplot(Data, aes(x = Class, y = Bare.nuclei, color = Class)) +
+  geom_boxplot() +  # Draw boxplots grouped by tumor class
+  stat_summary(fun = median, geom = "label", aes(label = after_stat(y))) +  # Display median values as labels
+  labs(
+    title = "Variation of Bare Nuclei across Classes",
+    x = "Tumor Class",
+    y = "Bare Nuclei",
+    color = "Tumor Class"
+  )
+
+
+```
+
+
+
+```{r echo=FALSE, Include=FALSE, boxplots3, fig.show="hold", out.width="33%"}
+# Boxplot for Bl.cromatin (Chromatin) by Tumor Class
+ggplot(Data, aes(x = Class, y = Bl.cromatin, color = Class)) +
+  geom_boxplot() +  # Plot distribution of chromatin by tumor class
+  stat_summary(fun = median, geom = "label", aes(label = after_stat(y))) +  # Show median as label
+  labs(
+    title = "Variation of Chromatin across Classes",
+    x = "Tumor Class",
+    y = "Chromatin",
+    color = "Tumor Class"
+  )
+
+# Boxplot for Normal Nucleoli Size by Tumor Class
+ggplot(Data, aes(x = Class, y = Normal.nucleoli, color = Class)) +
+  geom_boxplot() +  # Plot distribution of nucleoli size by tumor class
+  stat_summary(fun = median, geom = "label", aes(label = after_stat(y))) +  # Show median as label
+  labs(
+    title = "Variation of Normal Nucleoli Size across Classes",
+    x = "Tumor Class",
+    y = "Normal Nucleoli Size",
+    color = "Tumor Class"
+  )
+
+# Boxplot for Mitoses by Tumor Class
+ggplot(Data, aes(x = Class, y = Mitoses, color = Class)) +
+  geom_boxplot() +  # Plot distribution of mitoses count by tumor class
+  stat_summary(fun = median, geom = "label", aes(label = after_stat(y))) +  # Show median as label
+  labs(
+    title = "Variation of Mitoses across Classes",
+    x = "Tumor Class",
+    y = "Mitoses",
+    color = "Tumor Class"
+  )
+
+```
+
+From the boxplots above, we can observe the distribution of various predictor variables across the two tumor classes. The median has been chosen as the measure of central tendency because it is robust to skewed data and outliers. Notably, there is a significant difference in the medians of nearly all predictor variables between benign and malignant classes, except for Mitoses, where the median remains 1 for both groups. This suggests that Mitoses may not be a strong predictor for distinguishing cancerous tissue.
+
+Additionally, the benign class shows a higher number of outliers compared to the malignant class, indicating greater variability within benign samples. Understanding the spread and variance of each predictor helps identify which variables might be most useful for supervised learning models. Ideally, we look for variables with an optimal level of variance—neither too high nor too low—to effectively discriminate between classes.
+
+In our dataset, Bare.nuclei exhibits the highest variance (13.2), indicating substantial variability, while Mitoses and Epith.c.size show the lowest variances of 3 and 4.9, respectively. The remaining predictor variables fall within a moderate variance range of approximately 7 to 9. This variance information will guide the feature selection process in subsequent modeling steps.
+```{r echo=FALSE}
+# Select only predictor variables (excluding Class)
+variance_Data <- Data %>% dplyr::select(-Class)
+
+# Calculate variance for each predictor variable
+variances <- data.frame(Variance = diag(var(variance_Data)))
+
+# Create a table with predictor names and their variances
+variance_table <- data.frame(
+  Predictor = rownames(variances),
+  Variance = variances$Variance
+)
+
+# Display the variance table
+print(variance_table)
+
+```
+
+By calculating correlation instead of covariance we would be getting the values in a normalized scale of -1 to 1 and this is better for interpretation.
+```{r echo=FALSE}
+# Select predictor variables excluding the response variable 'Class'
+corr_Data <- Data %>% dplyr::select(-Class)
+
+# Calculate correlation matrix of predictor variables
+corr_matrix <- cor(corr_Data)
+
+# Calculate covariance matrix of predictor variables
+cov_matrix <- cov(corr_Data)
+
+```
+
+
+```{r echo=FALSE, Include=FALSE}
+ggcorrplot(
+  corr_matrix, 
+  method = "square",           
+  lab = TRUE,                 
+  lab_size = 3,          
+  colors = c("blue", "purple", "yellow"),  # new color gradient
+  title = "Correlation Matrix of Predictor Variables",
+  tl.cex = 10,                 
+  legend.title = "Correlation"
+) +
+  theme_classic() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1)
+  )
+
+```
+
+We observe that Cell Shape and Cell Size exhibit the strongest correlation at 0.91, indicating a very close relationship between these two variables. Overall, most predictor variables show a substantial degree of correlation with each other. This high inter-correlation suggests a potential risk of overfitting when applying supervised learning algorithms, as redundant information can cause the model to capture noise rather than true patterns. To mitigate this, dimensionality reduction techniques may be necessary to simplify the model while preserving essential information. 
+
+
+# Exploratory data analysis: Unsupervised leaning 
+
+We will perform Principal Component Analysis (PCA) to identify which variables contribute most to the overall variance and to reduce dimensionality while retaining as much information as possible. This approach helps address the issue of multicollinearity among predictors and can improve the performance and interpretability of subsequent supervised learning models. Although all predictor variables are measured on a similar ordinal scale (ranging from 1 to 10), their variances differ, as observed in the summary statistics. To ensure that variables with higher variance do not disproportionately influence the principal components, we will normalize (scale) the data before applying PCA. This standardization step ensures that PCA captures the true underlying structure of the data rather than being skewed by scale differences.
+
+```{r echo=FALSE}
+# Select predictor variables only (exclude the response variable 'Class')
+data_for_pca <- Data %>% dplyr::select(-Class)
+
+# Perform PCA with scaling (normalization) to standardize variables
+pca <- prcomp(data_for_pca, scale. = TRUE)
+
+# Display a summary of the PCA results including variance explained by components
+summary(pca)
+
+``` 
+The rotation matrix from the PCA output reveals the contribution (loadings) of each original variable to the principal components. We observe that all predictor variables, except Mitoses, contribute substantially to the first principal component (PC1), suggesting that PC1 captures the common variance among most features. Interestingly, Mitoses appears to dominate the second principal component (PC2), indicating that it explains a unique dimension of the data not captured by PC1. According to the PCA summary, the first five principal components collectively explain approximately 90% of the total variance in the dataset. This means that we can effectively reduce the dimensionality of the data to these five components without significant loss of information—streamlining further modeling while retaining interpretability and reducing complexity.
+
+```{r echo=FALSE, include=FALSE}
+# Plot a scree plot to visualize the proportion of variance explained by each principal component
+plot(
+  pca,
+  main = "Scree Plot of Principal Components",
+  type = "lines",    # Line plot
+  col = "red"        # Red color for the lines
+)
+
+```
+Now that we've reduced the dimensionality of the dataset using Principal Component Analysis (PCA), the next logical step is to assess whether the transformed features (PC1 to PC5) still retain sufficient information to distinguish between benign and malignant tumors. To do this, we apply K-means clustering on the principal components to see if the data naturally forms two distinct groups corresponding to the two tumor classes. If K-means is able to separate the observations meaningfully using only the top principal components, it would indicate that the reduced feature space still preserves the class-distinguishing patterns. This outcome would validate the use of supervised learning models on the lower-dimensional data, making them more efficient while mitigating issues like multicollinearity and overfitting.
+
+```{r echo=FALSE, include=FALSE}
+# Prepare the dataset: extract the first 5 principal components
+pca_data_5pcs <- pca$x[, 1:5]
+
+# Set seed for reproducibility using your student ID
+set.seed(240620206)
+
+# Use the Elbow Method to determine the optimal number of clusters
+# WSS (Within-Cluster Sum of Squares) is calculated for cluster counts from 1 to 10
+wss <- sapply(1:10, function(k) {
+  kmeans(pca_data_5pcs, centers = k, nstart = 20)$tot.withinss
+})
+
+# Plot the Elbow Curve
+plot(1:10, wss, type = "b",
+     pch = 19, frame = FALSE,
+     col = "blue", lwd = 2,
+     xlab = "Number of Clusters K",
+     ylab = "Total Within-Cluster Sum of Squares",
+     main = "Elbow Method to Determine Optimal K")
+
+```
+
+```{r echo=FALSE, fig.height=3}
+# Plot the Elbow Method result to determine optimal number of clusters
+plot(1:10, wss,
+     type = "b",             # both points and lines
+     pch = 19,               # solid circle point
+     col = "darkblue",       # color for the points and lines
+     lwd = 2,                # line width
+     xlab = "Number of Clusters (K)",
+     ylab = "Total Within-Cluster Sum of Squares (WSS)",
+     main = "Elbow Method to Determine Optimal K",
+     cex.lab = 1.2,          # increase label size
+     cex.main = 1.4)         # increase title size
+
+grid()  # optional: adds a background grid for easier reading
+
+
+```
+
+From the elbow plot above, we observe a noticeable bend around 𝐾=3, indicating that three clusters could provide a good trade-off between model complexity and within-cluster variation. However, since our data is inherently binary—distinguishing between benign and malignant tumors—it makes sense to proceed with 𝐾=2 clusters for practical interpretability. Applying K-means clustering with K=2 on the PCA-reduced data (first five principal components), we aim to evaluate how well the algorithm can naturally separate the two tumor classes without supervision. The results of this clustering are presented and discussed below.
+
+```{r echo=FALSE}
+Kmax = 10
+
+# Vector to store Within-Cluster Sum of Squares for each K
+SS_W = numeric(Kmax)
+
+# List to store k-means model fits for each K
+km_fit = vector("list", Kmax)
+
+# Loop through K = 1 to 10
+wss = numeric(Kmax)  # Initialize vector to store WSS
+km_fit = list()      # Initialize list to store kmeans results
+
+for (K in 1:Kmax) {
+  # Fit k-means with 20 random starts and 50 max iterations
+  km_fit[[K]] = kmeans(pca_data_5pcs, centers = K, iter.max = 50, nstart = 20)
+  
+  # Store total within-cluster sum of squares
+  wss[K] = km_fit[[K]]$tot.withinss
+}
+
+```
+
+
+```{r echo=FALSE}
+SS_W[K] = km_fit[[K]]$tot.withinss
+
+```
+
+
+
+```{r echo=FALSE}
+# Add K=2 cluster assignments to the original dataset
+Data_with_clusters = cbind(Data, Cluster = km_fit[[2]]$cluster)
+
+# Create a confusion matrix: actual tumor class vs cluster assignments
+cluster_comparison = table(Data_with_clusters$Class, Data_with_clusters$Cluster)
+print(cluster_comparison)
+
+# Show proportions within each cluster to assess purity
+cluster_proportions = prop.table(cluster_comparison, margin = 2)
+print(cluster_proportions)
+
+
+```
+
+We observe that Cluster 1 contains approximately 222 malignant cells (∼95%) and only 10 benign cells (∼4%), while Cluster 2 consists of around 434 benign cells (∼96%) and just 17 malignant cells (∼3%). This clear separation suggests that the first five principal components effectively capture the underlying structure of the data, allowing us to distinguish between the two classes with minimal misclassification. Hence, we can conclude that PCA has preserved sufficient information, and the reduced-dimensional representation is appropriate for proceeding with supervised learning models.
+
+
+# Results: Supervised learning 
+
+Before applying supervised learning models, we first split the data into training and testing sets. We use the createDataPartition() function from the caret package, which performs stratified sampling rather than random sampling. This ensures that the proportion of benign and malignant cases remains consistent in both sets. A 60-40 split is selected, allocating over half the data for training while retaining a substantial portion for reliable testing.
+
+In selecting a supervised learning model, several important characteristics of the dataset are considered:
+
+The predictor variables are not normally distributed.
+
+There is evidence of multicollinearity (as seen in the correlation matrix).
+
+The dataset is relatively small (less than 700 observations).
+
+The classes are imbalanced, with benign cases outnumbering malignant ones.
+
+Due to these characteristics, Linear Discriminant Analysis (LDA) is not appropriate, as it assumes normally distributed predictors and equal class sizes. Quadratic Discriminant Analysis (QDA) is also avoided to prevent overfitting, which can occur with small sample sizes.
+
+Given these constraints, Logistic Regression is chosen as the first model due to its simplicity and interpretability. The output classes are converted to binary (0 for benign and 1 for malignant), and the model is trained using all available predictor variables. Upon evaluating the fitted model, it becomes evident that not all predictors contribute significantly to the classification task—this insight may guide further feature selection or dimensionality reduction.
+
+```{r echo=FALSE,include=FALSE}
+# Convert the 'Class' variable to a binary numeric format: 0 for benign, 1 for malignant
+Data_for_SL <- Data
+Data_for_SL$Class <- ifelse(Data_for_SL$Class == "benign", 0, 1)
+
+# Create a pairs plot (scatterplot matrix) for the first 9 predictor variables
+# Points are colored based on the binary class label (+1 to get colors starting from 1)
+pairs(Data_for_SL[, 1:9], col = Data_for_SL$Class + 1,
+      main = "Scatterplot Matrix of Predictors Colored by Tumor Class")
+
+```
+
+```{r echo=FALSE,include=FALSE}
+# Set seed to ensure reproducibility of results
+set.seed(240620206)
+
+# Use stratified sampling to split data into training (60%) and testing (40%) sets
+# createDataPartition maintains the original class proportions in the split
+I <- createDataPartition(Data$Class, p = 0.6, list = FALSE)
+
+# Prepare training and testing datasets with binary class variable
+training <- Data_for_SL[I, ]
+testing <- Data_for_SL[-I, ]
+
+# Store training data dimensions
+n <- nrow(training)         # Number of training samples
+p <- ncol(training) - 1     # Number of predictor variables (excluding Class)
+
+
+```
+
+
+```{r echo=FALSE}
+# Fit logistic regression model using all predictor variables to predict binary Class
+logisticReg_fitting <- glm(Class ~ ., data = training, family = "binomial")
+
+# Display detailed summary of the fitted logistic regression model
+summary(logisticReg_fitting)
+
+```
+From the logistic regression model summary, we observe that Clump Thickness, Bare Nuclei, Bl.cromatin, and Normal Nucleoli are statistically significant predictors of the cancerous status of the cells. The positive coefficients for these variables suggest that higher values are associated with an increased likelihood of a malignant tumor.
+
+Interestingly, Mitoses has a p-value below the 0.05 significance threshold but shows limited practical importance in prediction, which aligns with our earlier observation from the box plots indicating its minimal contribution.
+
+Additionally, the substantial reduction in deviance from the null model to the residual model indicates that the predictor variables collectively explain a large portion of the variability in the tumor class, confirming the model’s effectiveness in capturing the relationship between cytological features and cancer status.
+```{r echo=FALSE,include=FALSE}
+predicted_probs = predict(logisticReg_fitting, testing, type = "response")
+predicted_classes = ifelse(predicted_probs > 0.5, 1, 0)
+```
+
+
+```{r echo=FALSE,include=FALSE}
+# Predict the probabilities for the test data using the logistic regression model
+predicted_probs = predict(logisticReg_fitting, testing, type = "response")
+
+# Convert predicted probabilities into binary class predictions using 0.5 as cutoff
+predicted_classes = ifelse(predicted_probs > 0.5, 1, 0)
+
+# Create a confusion matrix comparing actual vs predicted class labels
+confusion_matrix_logisticReg <- table(actual_value = testing$Class, model_prediction = predicted_classes)
+
+# Display the confusion matrix
+confusion_matrix_logisticReg
+
+# Compute the test error as the fraction of incorrect predictions
+testError_logisticReg = 1 - mean(testing$Class == predicted_classes)
+
+
+```
+
+By evaluating the model’s predictions on the testing set, we observe a testing error of approximately r round(testError_logisticReg * 100, 2)%, which means the model correctly classifies about 94% of the unseen data. This indicates a promising initial performance. To potentially improve the classification accuracy further, we can apply subset selection. This process will help eliminate irrelevant predictor variables and retain only the most significant ones, which may lead to a more robust and accurate model. 
+
+```{r echo=FALSE,include=FALSE}
+# Perform subset selection for logistic regression using BIC as the criterion
+subset_selection_BIC = bestglm(training, family = binomial, IC = "BIC")
+
+# View the summary of evaluated predictor subsets
+subset_selection_BIC$Subsets
+
+# Extract the number of predictors in the best model chosen by BIC
+best_BIC = subset_selection_BIC$ModelReport$Bestk
+
+```
+
+For our subset selection, we use the Bayesian Information Criterion (BIC) because it is well-suited for smaller datasets like ours. BIC applies a stronger penalty for model complexity, helping to select a model that balances fit and simplicity, thereby reducing the risk of overfitting. We apply the bestglm function on the training dataset, which performs multiple iterations to identify the model with the lowest BIC value. As shown in the graph below, BIC reaches its minimum when around five predictors are included, indicating this is the optimal number of variables for our model.
+
+
+```{r echo=FALSE, fig.height=3}
+
+# Plot BIC values against the number of predictors with blue line and points
+plot(0:p, subset_selection_BIC$Subsets$BIC, 
+     xlab = "Number of Predictors", 
+     ylab = "BIC", 
+     type = "b", 
+     col = "blue",       # blue color for line and points
+     pch = 19)           # solid circle for points
+
+# Highlight the optimal number of predictors with a purple dot
+points(best_BIC, subset_selection_BIC$Subsets$BIC[best_BIC + 1], 
+       col = "purple",    # purple color for the optimal point
+       pch = 16,          # filled circle
+       cex = 1.5)         # bigger size for emphasis
+
+
+```
+
+```{r echo=FALSE}
+# Show detailed summary of the best model selected by BIC
+summary(subset_selection_BIC$BestModel)
+
+```
+The BIC-selected best subset model consists of Cl.thickness, Bare.nuclei, Bl.cromatin, Normal.nucleoli, and Mitoses as predictors. This model demonstrates a notable decrease from the null deviance to the residual deviance, suggesting that these variables collectively capture a large amount of the variation in the target variable. Such a reduction indicates that the chosen predictors are effective in explaining the differences between benign and malignant classes in the data. This highlights the importance of these features for accurate classification.
+
+```{r echo=FALSE,include=FALSE}
+# Train the logistic regression model using the selected subset of predictors
+logreg_model_subset = subset_selection_BIC$BestModel
+
+# Generate predicted probabilities for the test dataset
+probabilities_subset = predict(logreg_model_subset, testing, type = "response")
+
+# Assign class labels based on a 0.5 probability threshold
+predicted_labels_subset = ifelse(probabilities_subset > 0.5, 1, 0)
+
+# Build a confusion matrix to compare actual vs predicted classes
+confusion_matrix_subset = table(actual_value = testing$Class, model_prediction = predicted_labels_subset)
+
+# Calculate the error rate on the test data
+test_error_subset = 1 - mean(testing$Class == predicted_labels_subset)
+
+```
+
+After evaluating the predictions on the test dataset, we observe a testing error of r testError_subsetLR*100%, which matches the error rate from the full logistic regression model. Although the overall accuracy hasn’t improved, this doesn’t imply our subset selection was futile. By examining the confusion matrix, we can gain deeper insights into the model’s performance — specifically how well it identifies true positives, true negatives, false positives, and false negatives. This detailed breakdown will help us determine whether the subset model offers better predictive capabilities in certain areas compared to the full model
+
+```{r}
+confusion_matrix_logisticReg
+
+
+```
+```{r}
+confusion_matrix_logreg_subset
+
+```
+
+This means that both models correctly classified 176 benign cases (true negatives) and 89 malignant cases (true positives). They both had 1 false positive (benign cases incorrectly predicted as malignant) and 6 false negatives (malignant cases missed).
+
+Since the confusion matrices are identical, the predictive performances of the full model and the subset model are the same on the testing data. This suggests that the subset model, despite using fewer predictors, performs equally well as the full model for this dataset.
+
+```{r echo=FALSE,include=FALSE}
+
+# Convert PCA components into a data frame for logistic regression
+Data_for_logR_pca <- as.data.frame(pca_data_5pcs)
+
+# Add the target variable from original data
+Data_for_logR_pca$Class <- Data$Class
+
+# Encode the Class variable as binary: 0 for benign, 1 for malignant
+Data_for_logR_pca$Class <- ifelse(Data_for_logR_pca$Class == "benign", 0, 1)
+
+# Set seed for reproducibility of the train-test split
+set.seed(my_student_id)
+
+# Create a partition to split data into 60% training and 40% testing
+indices <- createDataPartition(Data_for_logR_pca$Class, p = 0.6, list = FALSE)
+training_for_lrPCA <- Data_for_logR_pca[indices, ]
+testing_for_lrPCA <- Data_for_logR_pca[-indices, ]
+
+```
+
+
+```{r echo=FALSE,include=FALSE}
+# Train logistic regression model using the PCA-transformed training data
+logReg_pca_fit <- glm(Class ~ ., data = training_for_lrPCA, family = binomial)
+
+# Show the detailed summary of the fitted model
+summary(logReg_pca_fit)
+
+# Generate predicted probabilities for the test dataset
+predicted_probs <- predict(logReg_pca_fit, newdata = testing_for_lrPCA, type = "response")
+
+# Assign class labels based on a 0.5 probability cutoff
+predicted_classes <- ifelse(predicted_probs > 0.5, 1, 0)
+
+```
+
+
+```{r echo=FALSE, include=FALSE}
+
+# Create confusion matrix comparing actual and predicted classes
+confusion_matrix_for_logReg_PCA <- table(Observed = testing_for_lrPCA$Class, Predicted = predicted_classes)
+
+# Compute the test error rate as the proportion of incorrect predictions
+test_error_logReg_PCA <- 1 - mean(testing_for_lrPCA$Class == predicted_classes)
+
+
+```
+ 
+
+```{r}
+confusion_matrix_for_logReg_PCA
+```
+The confusion matrix shows that the model correctly classified 179 benign cases and 85 malignant cases. However, it misclassified 5 malignant cases as benign (false negatives) and 4 benign cases as malignant (false positives). This suggests the model performs well overall but has a slightly higher rate of missing malignant cases compared to false alarms. Detecting malignant cases accurately is crucial, so these misclassifications should be carefully considered.
+
+
+##Summary##
+In this analysis, we applied logistic regression on principal component analysis (PCA)-reduced data to classify tumor cells as benign or malignant. The original dataset was transformed into a lower-dimensional space using PCA, retaining the top five principal components. The dataset was then split into training (60%) and testing (40%) subsets. A logistic regression model was fitted on the training data, and predictions were made on the test data. The model’s performance was evaluated using a confusion matrix and test error rate.
+
+# Conclusions and Discussion
+
+##Dicussion##
+The PCA-based logistic regression model simplifies the dataset by reducing multicollinearity and dimensionality, which often leads to better generalization. The confusion matrix reveals the model's ability to correctly classify benign and malignant cases. While PCA reduces the number of predictors, the model maintained a competitive accuracy, indicating that most of the important information is preserved in the selected components.
+
+Compared to models using the full feature set or subset selection, the PCA model may offer advantages in computational efficiency and robustness, especially in scenarios with highly correlated features. However, interpretation of the model becomes less straightforward since principal components are linear combinations of original variables, rather than directly interpretable predictors.
+
+The test error and confusion matrix results suggest that PCA logistic regression performs similarly to other logistic regression models, but its use may be particularly beneficial when dealing with noisy or high-dimensional data.
+
+##Conclusion##
+
+Applying logistic regression on PCA-reduced features provides a viable approach for classifying tumor types, achieving comparable predictive accuracy while reducing dimensionality and potential multicollinearity. This technique offers a balance between model simplicity and predictive power, making it suitable for datasets where interpretability is less critical but computational efficiency and generalization are priorities.
+
+Future work could explore combining PCA with other classification methods or investigating more sophisticated dimensionality reduction techniques to further enhance model performance.
+
+
+
+
+
+
+
+
+
+
+
